@@ -14,6 +14,7 @@ services:
       retries: 20
   api:
     build: .
+    command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://sales:${POSTGRES_PASSWORD:-sales_dev}@db:5432/sales
     depends_on:
