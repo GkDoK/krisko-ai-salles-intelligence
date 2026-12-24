@@ -8,3 +8,6 @@ def health():
 
 from app.leads import router
 app.include_router(router)
+
+from app.scoring import router as scoring_router
+app.include_router(scoring_router)
