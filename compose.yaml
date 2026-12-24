@@ -12,15 +12,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  ollama:
+    image: ollama/ollama:0.6.8
+    volumes:
+      - ollama_data:/root/.ollama
+  model-init:
+    image: ollama/ollama:0.6.8
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    depends_on:
+      - ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["for i in $(seq 1 60); do ollama list && exec ollama pull qwen2.5:3b; sleep 2; done; exit 1"]
   api:
     build: .
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
     environment:
+      OLLAMA_URL: http://ollama:11434
       DATABASE_URL: postgresql+psycopg://sales:${POSTGRES_PASSWORD:-sales_dev}@db:5432/sales
     depends_on:
+      model-init:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
 volumes:
   sales_data:
+  ollama_data:
