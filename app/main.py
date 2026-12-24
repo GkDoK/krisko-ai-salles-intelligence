@@ -14,3 +14,6 @@ app.include_router(scoring_router)
 
 from app.analysis import router as analysis_router
 app.include_router(analysis_router)
+
+from app.drafts import router as drafts_router
+app.include_router(drafts_router)
