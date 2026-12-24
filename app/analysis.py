@@ -6,7 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from app.leads import get_db
-from app.models import Lead
+from app.models import Lead, LeadAnalysis
+from sqlalchemy import select
+from datetime import datetime
+from fastapi import Query
 from app.scoring import Signals, Score, calculate_score
 
 router = APIRouter(tags=["analysis"])
@@ -71,4 +74,20 @@ def analyze_lead(lead_id: UUID, db: Session = Depends(get_db)):
             extraction = verify_evidence(generate(notes), notes)
         except (ValueError, OSError, KeyError, TypeError):
             raise HTTPException(502, "Model unavailable or invalid structured response")
-    return AnalysisResult(extraction=extraction, score=calculate_score(extraction.signals))
+    result = AnalysisResult(extraction=extraction, score=calculate_score(extraction.signals))
+    db.add(LeadAnalysis(lead_id=lead_id, result=result.model_dump(mode="json")))
+    db.commit()
+    return result
+
+class AnalysisRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    lead_id: UUID
+    result: AnalysisResult
+    created_at: datetime
+
+@router.get("/leads/{lead_id}/analyses", response_model=list[AnalysisRecord])
+def analysis_history(lead_id: UUID, limit: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)):
+    if db.get(Lead, lead_id) is None:
+        raise HTTPException(404, "Lead not found")
+    return db.scalars(select(LeadAnalysis).where(LeadAnalysis.lead_id == lead_id).order_by(LeadAnalysis.created_at.desc(), LeadAnalysis.id).limit(limit)).all()
