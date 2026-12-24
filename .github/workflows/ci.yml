@@ -1,0 +1,30 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main, feat/api-foundation]
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sales
+          POSTGRES_PASSWORD: sales_dev
+          POSTGRES_DB: sales
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sales" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://sales:sales_dev@localhost:5432/sales
+      RUN_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: alembic upgrade head
+      - run: python -m pytest -q
+      - run: docker compose config --quiet
