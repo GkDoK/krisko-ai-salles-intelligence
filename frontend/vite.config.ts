@@ -1,0 +1,1 @@
+import {defineConfig} from 'vite'; export default defineConfig({server:{proxy:{'/leads':'http://localhost:8000'}}});
