@@ -1,0 +1,28 @@
+name: Real model validation
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  real-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.6.8
+      - run: |
+          for i in $(seq 1 60); do
+            if docker exec ollama ollama list; then break; fi
+            sleep 2
+          done
+          docker exec ollama ollama pull qwen2.5:3b
+      - run: python -m pytest -q tests/test_real_model.py
+        env:
+          RUN_REAL_LLM: "1"
+          OLLAMA_URL: http://localhost:11434
+      - if: always()
+        run: docker logs ollama
